@@ -1,0 +1,302 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Pipino Air | Global Boutique Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --smoke: #F8FAFC;
+            --carbon: #0F172A;
+            --airplane-blue: #94A3B8;
+            --gold: #C5A059;
+            --glass: rgba(255, 255, 255, 0.94);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--carbon);
+            color: var(--carbon);
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #parallax-container {
+            position: fixed;
+            inset: 0;
+            z-index: -10;
+            transition: opacity 2.5s ease;
+            overflow: hidden;
+            background: #000;
+        }
+        #parallax-video { 
+            object-fit: cover; 
+            width: 100%; 
+            height: 100%; 
+            opacity: 0.8; 
+            filter: brightness(0.6) contrast(1.2);
+        }
+        #parallax-overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.3) 0%, rgba(15, 23, 42, 0.7) 100%);
+            z-index: 1;
+        }
+
+        .gate-door {
+            position: fixed;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            z-index: 1000;
+            transition: transform 2.8s cubic-bezier(0.77, 0, 0.175, 1);
+            display: flex;
+            align-items: center;
+            border-bottom: 20px solid var(--airplane-blue);
+            box-shadow: 0 0 100px rgba(0,0,0,0.8);
+        }
+        .gate-left { left: 0; justify-content: flex-end; padding-right: 40px; border-right: 1px solid rgba(255,255,255,0.1); }
+        .gate-right { right: 0; justify-content: flex-start; padding-left: 40px; border-left: 1px solid rgba(255,255,255,0.1); }
+        .gates-open .gate-left { transform: translateX(-100%); }
+        .gates-open .gate-right { transform: translateX(100%); }
+
+        .gate-label {
+            font-size: 11px; font-weight: 900; letter-spacing: 1em; color: var(--airplane-blue);
+            text-transform: uppercase; writing-mode: vertical-rl; opacity: 0.5;
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            border-radius: 56px;
+            box-shadow: 0 60px 120px -20px rgba(15, 23, 42, 0.12);
+        }
+
+        .stage-transition { transition: opacity 1s ease, transform 1s ease; }
+        .hidden-stage { opacity: 0; transform: translateY(40px) scale(0.98); pointer-events: none; position: absolute; width: 100%; visibility: hidden; top: 0; }
+        .active-stage { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; position: relative; visibility: visible; }
+
+        .btn-pa {
+            height: 78px;
+            background: var(--carbon);
+            color: white;
+            border-radius: 28px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            transition: all 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            cursor: pointer;
+        }
+        .btn-pa:hover { transform: translateY(-4px); box-shadow: 0 30px 60px rgba(0,0,0,0.4); }
+        .btn-pa:active { transform: scale(0.96); }
+        .btn-pa.locked { opacity: 0.3; pointer-events: none; filter: grayscale(1); }
+
+        @keyframes cinematic-takeoff { 
+            0% { transform: translateY(100px) rotate(90deg) scale(0.3); opacity: 0; } 
+            100% { transform: translateY(-20px) rotate(90deg) scale(1); opacity: 1; } 
+        }
+        @keyframes cruise-anim { 
+            0%, 100% { transform: translateY(-20px) rotate(90deg) scale(1); } 
+            50% { transform: translateY(-40px) rotate(92deg) scale(1.02); } 
+        }
+        @keyframes cloud-drift { from { transform: translateX(120%); } to { transform: translateX(-450%); } }
+        .cloud { position: absolute; background: white; opacity: 0.1; border-radius: 100px; filter: blur(8px); pointer-events: none; }
+
+        .led-matrix { background: #000; border: 4px solid #1e293b; box-shadow: 0 0 30px rgba(34, 197, 94, 0.2); }
+        .led-text { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+        
+        .dial-box {
+            width: 60px; height: 80px;
+            background: #0F172A; color: white;
+            font-size: 40px; font-weight: 900;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 16px; border-bottom: 6px solid #000;
+            cursor: pointer; user-select: none;
+            transition: transform 0.1s;
+        }
+        .dial-box:active { transform: scale(0.9); }
+        .unlocked { transform: translateY(-40px) rotate(5deg) scale(1.2); filter: drop-shadow(0 40px 60px rgba(197, 160, 89, 0.4)); }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "canvas-confetti": "https://esm.sh/canvas-confetti@^1.9.4"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="gate-overlay" class="fixed inset-0 z-[1001] pointer-events-none">
+        <div class="gate-door gate-left"><span class="gate-label">TERMINAL ACCESS ALPHA</span></div>
+        <div class="gate-door gate-right"><span class="gate-label">PIPINO AIR PRIVATE TERMINAL</span></div>
+    </div>
+
+    <div id="parallax-container">
+        <div id="parallax-overlay"></div>
+        <video id="parallax-video" autoplay muted loop playsinline preload="auto">
+            <source src="https://res.cloudinary.com/dswpi1pb9/video/upload/v1768444325/Necesito_un_parallax_202601142330_dw7vw_zgukvg.mp4" type="video/mp4">
+        </video>
+    </div>
+
+    <header id="global-header" class="fixed top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-b border-gray-100 px-8 py-4 hidden shadow-sm">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 flex items-center justify-center">
+                    <svg viewBox="0 0 100 100" class="w-full h-full"><path d="M10 50 L40 50 L70 20 L95 20 L80 50 L95 80 L70 80 L40 50 Z" fill="var(--airplane-blue)"/></svg>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-[10px] font-black tracking-[0.4em] text-airplane-blue uppercase">Pipino Air</span>
+                    <span id="nav-step-label" class="text-[12px] font-bold text-gray-400 uppercase tracking-tight">Terminal VIP</span>
+                </div>
+            </div>
+            <button id="audio-toggle-btn" class="w-10 h-10 bg-gray-50 rounded-2xl flex items-center justify-center shadow-inner">
+                <svg id="svg-audio-on" class="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>
+                <svg id="svg-audio-off" class="w-5 h-5 text-gray-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" /></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-6 py-12 pt-32 relative z-10">
+        <!-- STAGE 0: ENTRANCE -->
+        <section id="stage-0" class="stage-transition active-stage flex flex-col items-center justify-center min-h-[70svh]">
+            <div class="mb-12 p-4 bg-white/10 backdrop-blur-2xl rounded-[48px] shadow-2xl border border-white/20">
+                <div class="w-40 h-40 bg-[#0F172A] rounded-[36px] flex items-center justify-center border-2 border-white/60 shadow-2xl relative overflow-hidden">
+                    <svg viewBox="0 0 100 100" class="w-28 h-28 relative z-10"><path d="M10 50 L40 50 L70 20 L95 20 L80 50 L95 80 L70 80 L40 50 Z" fill="white"/></svg>
+                </div>
+            </div>
+            <div class="text-center mb-12">
+                <h1 class="text-6xl font-black uppercase tracking-tighter leading-none text-white drop-shadow-2xl">PIPINO<br><span class="text-airplane-blue">AIR</span></h1>
+                <p class="text-white/60 text-xs font-black uppercase tracking-[0.4em] mt-4">Selected VIP Experience</p>
+            </div>
+            <button id="main-start-btn" class="btn-pa text-lg">ACCEDER AL TERMINAL</button>
+        </section>
+
+        <!-- STAGE 1: DEPARTURES -->
+        <section id="stage-1" class="stage-transition hidden-stage">
+            <div class="glass-panel p-10">
+                <div class="bg-slate-900 rounded-[40px] p-8 mb-8 shadow-2xl border-t-8 border-airplane-blue relative overflow-hidden">
+                    <div class="flex justify-between items-center mb-6 font-mono">
+                        <div class="text-left"><span class="text-[10px] opacity-40 uppercase block mb-1">CBA</span><span class="text-4xl font-black text-white">ARG</span></div>
+                        <div class="text-airplane-blue text-3xl animate-pulse">✈</div>
+                        <div class="text-right"><span class="text-[10px] opacity-40 uppercase block mb-1">ALC</span><span class="text-4xl font-black text-white">ESP</span></div>
+                    </div>
+                    <div class="bg-white/5 p-6 rounded-[24px] border border-white/10">
+                        <span class="text-[10px] opacity-40 uppercase font-mono block mb-1">Flight ID</span>
+                        <span class="text-2xl font-black text-white">GAB-23</span>
+                    </div>
+                </div>
+                <button onclick="window.goToStage(2)" class="btn-pa">CONFIRMAR CHECK-IN</button>
+            </div>
+        </section>
+
+        <!-- STAGE 2: MAP -->
+        <section id="stage-2" class="stage-transition hidden-stage">
+            <div class="glass-panel p-4">
+                <div class="relative h-[440px] w-full rounded-[40px] overflow-hidden bg-slate-900 shadow-inner" id="map-terminal">
+                    <svg viewBox="0 0 300 440" class="absolute inset-0 w-full h-full">
+                        <path id="flight-vector-line" d="M 150 400 Q 50 220 150 40" fill="none" stroke="#C5A059" stroke-width="4" stroke-dasharray="0,1000" />
+                        <circle cx="150" cy="400" r="8" fill="white" />
+                        <circle cx="150" cy="40" r="8" fill="#F43F5E" />
+                    </svg>
+                </div>
+                <div class="p-8">
+                    <button id="auth-vector-btn" onclick="window.runVectorAnimation()" class="btn-pa">AUTORIZAR RUTA</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- STAGE 3: SCALE -->
+        <section id="stage-3" class="stage-transition hidden-stage">
+            <div class="glass-panel p-10">
+                <div class="bg-slate-200 p-8 rounded-[40px] mb-10 shadow-xl">
+                    <div class="led-matrix p-8 rounded-[28px] flex flex-col items-center justify-center">
+                        <span class="text-[10px] text-green-900 font-black uppercase mb-4">Precision Scale</span>
+                        <div class="flex items-baseline"><span class="text-7xl led-text text-green-500" id="scale-led-display">00.00</span><span class="text-xl text-green-900 ml-3 font-black">KG</span></div>
+                    </div>
+                </div>
+                <input type="range" id="scale-input" min="15" max="30" step="0.01" value="15" class="w-full mb-8 h-8 accent-slate-900" oninput="window.handleWeightUpdate(this.value)">
+                <button onclick="window.autoAdjustWeight()" class="w-full h-14 bg-gray-100 rounded-2xl font-black text-gray-400 mb-8 uppercase text-[10px] tracking-widest">Sincronización Automática</button>
+                <div id="approved-stamp-visual" class="fixed inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-center opacity-0 scale-150 transition-all pointer-events-none z-50">
+                    <div class="border-[12px] border-green-600 text-green-600 px-12 py-6 font-black text-5xl rounded-2xl uppercase bg-white shadow-2xl rotate-[-15deg]">APPROVED</div>
+                </div>
+                <button id="btn-weight-next" onclick="window.goToStage(4)" class="btn-pa locked">SIGUIENTE</button>
+            </div>
+        </section>
+
+        <!-- STAGES 4-9 SHELLS -->
+        <section id="stage-4" class="stage-transition hidden-stage text-center"><div class="glass-panel p-16"><h2 class="text-3xl font-black mb-8 uppercase">Cinta VIP</h2><button onclick="window.goToStage(5)" class="btn-pa">SIGUIENTE</button></div></section>
+        <section id="stage-5" class="stage-transition hidden-stage text-center"><div class="glass-panel p-16"><h2 class="text-3xl font-black mb-8 uppercase">Seguridad</h2><video id="bio-camera" autoplay playsinline class="w-48 h-48 mx-auto mb-8 object-cover grayscale rounded-full border-4 border-slate-900"></video><button onclick="window.goToStage(6)" class="btn-pa">IDENTIFICAR</button></div></section>
+        <section id="stage-6" class="stage-transition hidden-stage text-center"><div class="glass-panel p-16"><h2 class="text-3xl font-black mb-8 uppercase">Pasaporte</h2><button onclick="window.goToStage(7)" class="btn-pa">VALIDAR</button></div></section>
+        <section id="stage-7" class="stage-transition hidden-stage text-center"><div class="glass-panel p-16"><h2 class="text-3xl font-black mb-8 uppercase">Puerta G23</h2><img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=COTY-VIP" class="mx-auto mb-8 shadow-sm"><button onclick="window.goToStage(8)" class="btn-pa">ACCEDER</button></div></section>
+        <section id="stage-8" class="stage-transition hidden-stage text-center"><div class="glass-panel p-16"><h2 class="text-3xl font-black mb-8 uppercase">Duty Free</h2><button onclick="window.goToStage(9)" class="btn-pa">FINALIZAR</button></div></section>
+        <section id="stage-9" class="stage-transition hidden-stage text-center"><div class="glass-panel p-16"><h2 class="text-3xl font-black mb-8 uppercase">VIP Lounge</h2><button onclick="window.goToStage(10)" class="btn-pa">EMBARCAR</button></div></section>
+
+        <!-- STAGE 10: FLIGHT -->
+        <section id="stage-10" class="stage-transition hidden-stage text-center">
+            <div class="glass-panel p-10">
+                <div class="relative h-[360px] w-full bg-[#0F172A] rounded-[48px] overflow-hidden border-[10px] border-slate-800 mb-10 shadow-2xl">
+                    <div id="flight-cloud-field" class="absolute inset-0"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <div id="main-airplane-visual" style="transform: scale(0.2); opacity: 0;">
+                            <svg width="100" height="100" viewBox="0 0 40 40" class="fill-white drop-shadow-2xl">
+                                <path d="M20 2 L26 14 L38 18 L26 22 L20 34 L14 22 L2 18 L14 14 Z"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 p-10 rounded-[32px] mb-10">
+                    <div class="text-[72px] font-mono font-black text-slate-900 leading-none" id="countdown-visual">00:45</div>
+                </div>
+                <button id="btn-flight-start" onclick="window.initiateFlightCinematic()" class="btn-pa">INICIAR VUELO</button>
+            </div>
+        </section>
+
+        <!-- STAGE 11: REWARDS -->
+        <section id="stage-11" class="stage-transition hidden-stage">
+            <div id="final-arrival-card" class="glass-panel p-12 text-center mb-12 opacity-0 scale-95 transition-all">
+                <h1 class="text-4xl font-black mb-8 uppercase text-slate-900">DESTINO:<br><span class="text-airplane-blue">ALICANTE</span></h1>
+                <p class="text-gray-500 mb-10 italic font-bold">"Fue un honor acompañarte en este viaje VIP, Coty."</p>
+                <div class="bg-white p-10 rounded-[40px] shadow-2xl border-b-8 border-slate-200" id="bag-1-container">
+                    <div class="flex justify-center text-6xl mb-6" id="bag-1-vis">🧳</div>
+                    <div class="flex justify-center gap-3 mb-6">
+                        <div id="dial-1-1" class="dial-box" onclick="window.rotateSafeDial(1, 1)">0</div>
+                        <div id="dial-1-2" class="dial-box" onclick="window.rotateSafeDial(1, 2)">0</div>
+                        <div id="dial-1-3" class="dial-box" onclick="window.rotateSafeDial(1, 3)">0</div>
+                    </div>
+                    <button onclick="window.checkBagUnlock(1)" class="btn-pa h-16 text-sm">DESBLOQUEAR</button>
+                    <p class="mt-4 text-[10px] text-gray-300 font-bold uppercase tracking-widest">Pista: Cumple Gabriel (DDM)</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="reward-overlay" class="fixed inset-0 z-[1002] bg-black/95 backdrop-blur-3xl flex items-center justify-center p-8 hidden">
+        <div class="bg-white rounded-[56px] w-full max-w-sm overflow-hidden scale-0 transition-transform duration-500" id="reward-card">
+            <img id="reward-img" class="w-full aspect-square object-cover">
+            <div class="p-10 text-center">
+                <h3 id="reward-title" class="text-2xl font-black mb-4 uppercase text-slate-900"></h3>
+                <p id="reward-desc" class="text-gray-500 text-base mb-8 font-medium"></p>
+                <button onclick="window.closeReward()" class="btn-pa h-16">CERRAR</button>
+            </div>
+        </div>
+    </div>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>

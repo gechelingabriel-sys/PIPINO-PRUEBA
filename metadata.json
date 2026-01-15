@@ -1,0 +1,8 @@
+{
+  "name": "Pipino Air - PREMIUM",
+  "description": "Una experiencia de aeropuerto premium diseñada para el viaje de Coty. CBA a ALC.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
